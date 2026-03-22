@@ -144,15 +144,27 @@ final class SetEditorViewController: UIViewController {
     }
 
     private func setupSaveButton() {
+        // Добавляем кнопку "Добавить подход" ПЕРЕД кнопками удаления и сохранения
+        let addSetButton = UIButton(type: .system)
+        addSetButton.setTitle("+ Добавить подход", for: .normal)
+        addSetButton.titleLabel?.font = UIFont.systemFont(ofSize: 18, weight: .medium)
+        addSetButton.setTitleColor(UIColor { trait in
+            return trait.userInterfaceStyle == .dark
+                ? UIColor(red: 0.95, green: 0.87, blue: 0.74, alpha: 1.0)
+                : UIColor.purple
+        }, for: .normal)
+        addSetButton.addTarget(self, action: #selector(addSetTapped), for: .touchUpInside)
+        stackView.addArrangedSubview(addSetButton)
+        
         let deleteButton = UIButton(type: .system)
-        deleteButton.setTitle("Удалить упражнение", for: .normal)
+        deleteButton.setTitle("🗑 Удалить упражнение", for: .normal)
         deleteButton.titleLabel?.font = UIFont.systemFont(ofSize: 18, weight: .medium)
         deleteButton.setTitleColor(.systemRed, for: .normal)
         deleteButton.addTarget(self, action: #selector(deleteExerciseTapped), for: .touchUpInside)
         stackView.addArrangedSubview(deleteButton)
 
         let button = UIButton(type: .system)
-        button.setTitle("Сохранить", for: .normal)
+        button.setTitle("✓ Сохранить", for: .normal)
         button.titleLabel?.font = UIFont.boldSystemFont(ofSize: 18)
         button.backgroundColor = UIColor { trait in
             return trait.userInterfaceStyle == .dark
@@ -164,17 +176,6 @@ final class SetEditorViewController: UIViewController {
         button.heightAnchor.constraint(equalToConstant: 44).isActive = true
         button.addTarget(self, action: #selector(saveTapped), for: .touchUpInside)
         stackView.addArrangedSubview(button)
-
-        let addSetButton = UIButton(type: .system)
-        addSetButton.setTitle("Добавить подход", for: .normal)
-        addSetButton.titleLabel?.font = UIFont.systemFont(ofSize: 18, weight: .medium)
-        addSetButton.setTitleColor(UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.95, green: 0.87, blue: 0.74, alpha: 1.0)
-                : UIColor.purple
-        }, for: .normal)
-        addSetButton.addTarget(self, action: #selector(addSetTapped), for: .touchUpInside)
-        stackView.insertArrangedSubview(addSetButton, at: stackView.arrangedSubviews.count - 1)
     }
 
     @objc private func saveTapped() {
@@ -200,12 +201,22 @@ final class SetEditorViewController: UIViewController {
     }
 
     @objc private func addSetTapped() {
+        // Считаем количество подходов (контейнеров UIStackView, которые содержат подходы)
+        let setCount = stackView.arrangedSubviews.filter { view in
+            if let stack = view as? UIStackView {
+                // Проверяем, что это контейнер подхода (содержит и вес, и повторения)
+                let hasWeightAndReps = stack.arrangedSubviews.count >= 3
+                return hasWeightAndReps
+            }
+            return false
+        }.count + 1 // +1 для нового подхода
+        
         let container = UIStackView()
         container.axis = .vertical
         container.spacing = 8
 
         let title = UILabel()
-        title.text = "Подход \(stackView.arrangedSubviews.count - 1 + 1)"
+        title.text = "Подход \(setCount)"
         title.font = UIFont.systemFont(ofSize: 18, weight: .medium)
         title.textColor = UIColor { trait in
             return trait.userInterfaceStyle == .dark
@@ -274,7 +285,9 @@ final class SetEditorViewController: UIViewController {
         repsRow.addArrangedSubview(repsField)
         container.addArrangedSubview(repsRow)
 
-        stackView.insertArrangedSubview(container, at: stackView.arrangedSubviews.count - 1)
+        // Вставляем новый подход ДО кнопок (добавить подход, удалить, сохранить)
+        let insertIndex = stackView.arrangedSubviews.count - 3
+        stackView.insertArrangedSubview(container, at: max(0, insertIndex))
     }
 
     @objc private func deleteExerciseTapped() {

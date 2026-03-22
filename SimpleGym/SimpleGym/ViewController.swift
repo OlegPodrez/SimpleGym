@@ -10,30 +10,18 @@
 import UIKit
 import FSCalendar
 
-enum ProgressChartType {
-    case weight
-    case reps
-}
-
-enum TimeRange {
-    case week, month, threeMonths, sixMonths, year
-}
+// TimeRange moved to TrainingCalculations.swift
 
 class ViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIPickerViewDataSource, UIPickerViewDelegate {
-
-    enum TimeRange {
-        case week, month, threeMonths, sixMonths, year
-    }
 
     var setsPerDay: [String: Int] = [:]
     var workouts: [Workout] = []
     let tableView = UITableView()
-    let statsLabel = UILabel()
     var selectedExercise: String?
-    var chartType: ProgressChartType = .weight // old
     var selectedRange: TimeRange = .month
     var chartMode: ChartMode = .sets // NEW: default to sets
     var progressLabel: UILabel? // NEW: for progress/regress
+    var ringChartLabel: UILabel? // Progress bar label
     
     enum ChartMode {
         case sets, weight, reps
@@ -186,41 +174,139 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
     func setupAddButton() {
         let addButton = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addWorkout))
         addButton.tintColor = .purple
-        navigationItem.rightBarButtonItem = addButton
+        
+        let libraryButton = UIBarButtonItem(title: "📚", style: .plain, target: self, action: #selector(openExerciseLibrary))
+        libraryButton.tintColor = .systemOrange
+        
+        navigationItem.rightBarButtonItems = [addButton, libraryButton]
+    }
+    
+    @objc func openExerciseLibrary() {
+        let libraryVC = ExerciseLibraryViewController()
+        let navController = UINavigationController(rootViewController: libraryVC)
+        present(navController, animated: true)
     }
 
+    var statsContainer: UIView!
+    var statCards: [UIView] = []
+    
     func setupStatsLabel() {
-        statsLabel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(statsLabel)
+        let container = UIView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(container)
+        self.statsContainer = container
+        
         NSLayoutConstraint.activate([
-            statsLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 20),
-            statsLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            statsLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
-            statsLabel.heightAnchor.constraint(equalToConstant: 50)
+            container.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
+            container.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            container.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            container.heightAnchor.constraint(equalToConstant: 120)
         ])
-        statsLabel.textAlignment = .center
-        statsLabel.font = UIFont.boldSystemFont(ofSize: 18)
-        statsLabel.textColor = .systemPurple
-        statsLabel.backgroundColor = UIColor { trait in
-            trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.3, green: 0.0, blue: 0.4, alpha: 1.0)
-                : UIColor.systemGray6
-        }
+        
+        // 4 карточки статистики
+        let stack = UIStackView()
+        stack.axis = .horizontal
+        stack.distribution = .fillEqually
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(stack)
+        
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: container.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+        
+        // Карточка 1: Объем
+        let volumeCard = createStatCard(title: "Объем", value: "0", emoji: "💪")
+        stack.addArrangedSubview(volumeCard)
+        
+        // Карточка 2: Макс вес
+        let maxWeightCard = createStatCard(title: "Макс", value: "0kg", emoji: "⚡")
+        stack.addArrangedSubview(maxWeightCard)
+        
+        // Карточка 3: Неделя
+        let weekCard = createStatCard(title: "Неделя", value: "0", emoji: "📅")
+        stack.addArrangedSubview(weekCard)
+        
+        // Карточка 4: Стрик
+        let streakCard = createStatCard(title: "Стрик", value: "0", emoji: "🔥")
+        stack.addArrangedSubview(streakCard)
+        
+        // Сохраняем ссылки на карточки для обновления
+        self.statCards = [volumeCard, maxWeightCard, weekCard, streakCard]
+    }
+    
+    func createStatCard(title: String, value: String, emoji: String) -> UIView {
+        let card = UIView()
+        card.backgroundColor = .white
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.layer.cornerRadius = 12
+        card.layer.shadowColor = UIColor.black.cgColor
+        card.layer.shadowOpacity = 0.05
+        card.layer.shadowOffset = CGSize(width: 0, height: 2)
+        card.layer.shadowRadius = 4
+        
+        let emojiLabel = UILabel()
+        emojiLabel.text = emoji
+        emojiLabel.font = UIFont.systemFont(ofSize: 24)
+        emojiLabel.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(emojiLabel)
+        
+        let titleLabel = UILabel()
+        titleLabel.text = title
+        titleLabel.font = UIFont.systemFont(ofSize: 11, weight: .medium)
+        titleLabel.textColor = .systemGray
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(titleLabel)
+        
+        let valueLabel = UILabel()
+        valueLabel.text = value
+        valueLabel.font = UIFont.boldSystemFont(ofSize: 18)
+        valueLabel.textColor = .systemPurple
+        valueLabel.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(valueLabel)
+        
+        NSLayoutConstraint.activate([
+            emojiLabel.topAnchor.constraint(equalTo: card.topAnchor, constant: 8),
+            emojiLabel.centerXAnchor.constraint(equalTo: card.centerXAnchor),
+            
+            titleLabel.topAnchor.constraint(equalTo: emojiLabel.bottomAnchor, constant: 4),
+            titleLabel.centerXAnchor.constraint(equalTo: card.centerXAnchor),
+            
+            valueLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
+            valueLabel.centerXAnchor.constraint(equalTo: card.centerXAnchor),
+            valueLabel.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8)
+        ])
+        
+        return card
     }
 
     @objc func addWorkout() {
-        let alert = UIAlertController(title: "New Workout", message: "Enter name and reps", preferredStyle: .alert)
-        alert.addTextField { $0.placeholder = "Workout name" }
-        alert.addTextField {
-            $0.placeholder = "повторения"
-            $0.keyboardType = .numberPad
+        let alert = UIAlertController(title: "Новая тренировка", message: "Введите данные", preferredStyle: .alert)
+        
+        // Picker для выбора упражнения
+        let exerciseNames = ExerciseDatabase.shared.getAllExerciseNames()
+        var selectedExercise = exerciseNames.first ?? "Жим лежа"
+        
+        alert.addTextField { textField in
+            textField.placeholder = "Выберите упражнение"
+            textField.text = selectedExercise
+            // Можно добавить UIPickerView, но для простоты используем текстовое поле
         }
-        alert.addTextField {
-            $0.placeholder = "Вес (kg)"
-            $0.keyboardType = .numberPad
+        
+        alert.addTextField { textField in
+            textField.placeholder = "Повторения"
+            textField.keyboardType = .numberPad
+        }
+        
+        alert.addTextField { textField in
+            textField.placeholder = "Вес (kg)"
+            textField.keyboardType = .numberPad
         }
 
-        let saveAction = UIAlertAction(title: "Save", style: .default) { _ in
+        let saveAction = UIAlertAction(title: "Сохранить", style: .default) { _ in
             guard let name = alert.textFields?[0].text, !name.isEmpty,
                   let repsText = alert.textFields?[1].text, let reps = Int(repsText),
                   let weightText = alert.textFields?[2].text, let weight = Int(weightText) else { return }
@@ -233,7 +319,7 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         }
 
         alert.addAction(saveAction)
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
         DispatchQueue.main.async {
             self.present(alert, animated: true)
         }
@@ -295,12 +381,41 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
     }
 
     func updateStats() {
-        let total = workouts.reduce(0) { $0 + $1.reps }
+        let totalVolume = workouts.reduce(0) { $0 + TrainingCalculations.calculateVolume(weight: $1.weight, reps: $1.reps) }
         let streak = currentStreak()
-        let weekly = setsThisWeek()
-        let avgReps = workouts.isEmpty ? 0 : total / workouts.count
-        let avgWeight = workouts.isEmpty ? 0 : workouts.reduce(0) { $0 + $1.weight } / workouts.count
-        statsLabel.text = "Total reps: \(total) • Avg: \(avgReps)x\(avgWeight) • Week: \(weekly) • 🔥\(streak)-day streak"
+        let weeklySets = workouts.filter { workout in
+            let calendar = Calendar.current
+            guard let weekInterval = calendar.dateInterval(of: .weekOfYear, for: Date()) else { return false }
+            return weekInterval.contains(workout.date)
+        }.count
+        let maxWeight = TrainingCalculations.maxWeight(for: workouts)
+        let avgVolume = TrainingCalculations.averageVolume(for: workouts)
+        
+        let volumeStr = totalVolume > 0 ? "\(totalVolume)" : "0"
+        
+        // Обновляем карточки
+        updateStatCards(volume: volumeStr, maxWeight: "\(maxWeight)", weeklySets: "\(weeklySets)", streak: "\(streak)")
+    }
+    
+    func updateStatCards(volume: String, maxWeight: String, weeklySets: String, streak: String) {
+        guard statCards.count >= 4 else { return }
+        
+        // Обновляем значения в карточках
+        if let valueLabel = statCards[0].subviews.last as? UILabel {
+            valueLabel.text = volume
+        }
+        
+        if let valueLabel = statCards[1].subviews.last as? UILabel {
+            valueLabel.text = maxWeight + "kg"
+        }
+        
+        if let valueLabel = statCards[2].subviews.last as? UILabel {
+            valueLabel.text = weeklySets
+        }
+        
+        if let valueLabel = statCards[3].subviews.last as? UILabel {
+            valueLabel.text = streak
+        }
     }
 
     func setupRingChart() {
@@ -330,7 +445,7 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         view.addSubview(label)
 
         NSLayoutConstraint.activate([
-            ring.topAnchor.constraint(equalTo: statsLabel.bottomAnchor, constant: 20),
+            ring.topAnchor.constraint(equalTo: statsContainer.bottomAnchor, constant: 20),
             ring.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
             ring.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
             ring.heightAnchor.constraint(equalToConstant: 20),
@@ -383,16 +498,24 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
 
         view.addSubview(barStack)
 
-        if let ring = view.subviews.first(where: { $0 is UIProgressView }) {
+        // Найдем label из setupRingChart через subviews
+        let ringLabel = view.subviews.first { view in
+            if let label = view as? UILabel, label.text == "Прогресс за месяц" {
+                return true
+            }
+            return false
+        }
+        
+        if let labelView = ringLabel {
             NSLayoutConstraint.activate([
-                barStack.topAnchor.constraint(equalTo: ring.bottomAnchor, constant: 30),
+                barStack.topAnchor.constraint(equalTo: labelView.bottomAnchor, constant: 20),
                 barStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
                 barStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
                 barStack.heightAnchor.constraint(equalToConstant: 50)
             ])
         } else {
             NSLayoutConstraint.activate([
-                barStack.topAnchor.constraint(equalTo: statsLabel.bottomAnchor, constant: 70),
+                barStack.topAnchor.constraint(equalTo: statsContainer.bottomAnchor, constant: 70),
                 barStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
                 barStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
                 barStack.heightAnchor.constraint(equalToConstant: 50)
@@ -678,105 +801,93 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
             progressLabel?.text = nil
         }
     }
-    // Новый метод: абсолютные значения, цвет, общая сумма
+    // Улучшенный метод с правильными расчетами и лучшей визуализацией
     func setsChartDataWithProgress(for range: TimeRange, exercise: String?) -> ([Int], String, [String], [UIColor], Int, String) {
         let calendar = Calendar.current
         let now = Date()
-        var days: [Date] = []
-        var label = ""
-        switch range {
-        case .week:
-            let start = calendar.date(byAdding: .day, value: -6, to: now)!
-            days = (0...6).map { calendar.date(byAdding: .day, value: $0, to: start)! }
-            label = "неделю"
-        case .month:
-            let start = calendar.date(byAdding: .month, value: -1, to: now)!
-            let daysCount = calendar.dateComponents([.day], from: start, to: now).day ?? 30
-            days = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: start)! }
-            label = "месяц"
-        case .threeMonths:
-            let start = calendar.date(byAdding: .month, value: -3, to: now)!
-            let daysCount = calendar.dateComponents([.day], from: start, to: now).day ?? 90
-            days = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: start)! }
-            label = "3 месяца"
-        case .sixMonths:
-            let start = calendar.date(byAdding: .month, value: -6, to: now)!
-            let daysCount = calendar.dateComponents([.day], from: start, to: now).day ?? 180
-            days = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: start)! }
-            label = "6 месяцев"
-        case .year:
-            let start = calendar.date(byAdding: .year, value: -1, to: now)!
-            let daysCount = calendar.dateComponents([.day], from: start, to: now).day ?? 365
-            days = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: start)! }
-            label = "год"
-        }
+        
+        // Используем новый класс для расчетов
         let filteredWorkouts = workouts.filter { exercise == nil || $0.name == exercise }
-        var setsByDay: [Date: Int] = [:]
-        for day in days {
-            let count = filteredWorkouts.filter { calendar.isDate($0.date, inSameDayAs: day) }.count
-            setsByDay[calendar.startOfDay(for: day)] = count
+        
+        // Получаем текущий период
+        let (daily, dates, currentTotal) = TrainingCalculations.dailySetsDistribution(
+            for: filteredWorkouts,
+            exerciseName: exercise,
+            range: range
+        )
+        
+        // Получаем предыдущий период
+        let previousRange = range  // Используем же диапазон для сравнения
+        let previousStartDate = calculatePreviousStartDate(range, from: now, calendar: calendar)
+        let previousDaysCount = dates.count
+        
+        var previousDaily: [Int] = Array(repeating: 0, count: previousDaysCount)
+        for i in 0..<previousDaysCount {
+            let date = calendar.date(byAdding: .day, value: i, to: previousStartDate)!
+            previousDaily[i] = filteredWorkouts.filter { calendar.isDate($0.date, inSameDayAs: date) }.count
         }
-        let setsPerDay = days.map { setsByDay[calendar.startOfDay(for: $0)] ?? 0 }
-        // Цвета: если больше предыдущего — зелёный, меньше — красный, иначе фиолетовый
+        let previousTotal = previousDaily.reduce(0, +)
+        
+        // Цвета столбцов
         var barColors: [UIColor] = []
-        for i in 0..<setsPerDay.count {
+        for i in 0..<daily.count {
             if i == 0 {
                 barColors.append(.systemPurple)
-            } else if setsPerDay[i] > setsPerDay[i-1] {
+            } else if daily[i] > daily[i-1] {
                 barColors.append(.systemGreen)
-            } else if setsPerDay[i] < setsPerDay[i-1] {
+            } else if daily[i] < daily[i-1] {
                 barColors.append(.systemRed)
             } else {
                 barColors.append(.systemPurple)
             }
         }
-        // Общая сумма подходов
-        let total = setsPerDay.reduce(0, +)
-        let totalLabel = "Всего подходов: \(total)"
-        // Прогресс/регресс по сравнению с предыдущим периодом
-        let prevDays: [Date]
-        switch range {
-        case .week:
-            let prevStart = calendar.date(byAdding: .day, value: -13, to: now)!
-            prevDays = (0...6).map { calendar.date(byAdding: .day, value: $0, to: prevStart)! }
-        case .month:
-            let prevStart = calendar.date(byAdding: .month, value: -2, to: now)!
-            let daysCount = days.count
-            prevDays = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: prevStart)! }
-        case .threeMonths:
-            let prevStart = calendar.date(byAdding: .month, value: -6, to: now)!
-            let daysCount = days.count
-            prevDays = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: prevStart)! }
-        case .sixMonths:
-            let prevStart = calendar.date(byAdding: .month, value: -12, to: now)!
-            let daysCount = days.count
-            prevDays = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: prevStart)! }
-        case .year:
-            let prevStart = calendar.date(byAdding: .year, value: -2, to: now)!
-            let daysCount = days.count
-            prevDays = (0..<daysCount).map { calendar.date(byAdding: .day, value: $0, to: prevStart)! }
-        }
-        let prevSets = prevDays.map { day in
-            filteredWorkouts.filter { calendar.isDate($0.date, inSameDayAs: day) }.count
-        }
-        let prevTotal = prevSets.reduce(0, +)
-        let diff = total - prevTotal
+        
+        // Прогресс/регресс
+        let diff = currentTotal - previousTotal
+        let percentage = previousTotal > 0 ? (diff * 100) / previousTotal : 0
+        
         let progressText: String
         if diff > 0 {
-            progressText = "↑ +\(diff) подходов vs прошлый \(label)"
+            progressText = "📈 +\(diff) подходов (+\(percentage)%) vs \(range.previousPeriodLabel)"
         } else if diff < 0 {
-            progressText = "↓ \(abs(diff)) подходов vs прошлый \(label)"
+            progressText = "📉 \(abs(diff)) подходов (\(percentage)%) vs \(range.previousPeriodLabel)"
         } else {
-            progressText = "= Без изменений vs прошлый \(label)"
+            progressText = "➡️ Без изменений vs \(range.previousPeriodLabel)"
         }
-        // Подписи над столбцами: разница с предыдущим днём
+        
+        // Подписи над столбцами
         var topLabels: [String] = []
-        for i in 0..<setsPerDay.count {
-            let prevVal = i > 0 ? setsPerDay[i-1] : 0
-            let diff = setsPerDay[i] - prevVal
-            topLabels.append(diff > 0 ? "+\(diff)" : (diff < 0 ? "\(diff)" : ""))
+        for i in 0..<daily.count {
+            let prevVal = i > 0 ? daily[i-1] : 0
+            let diff = daily[i] - prevVal
+            if diff > 0 {
+                topLabels.append("+\(diff)")
+            } else if diff < 0 {
+                topLabels.append("\(diff)")
+            } else {
+                topLabels.append("")
+            }
         }
-        return (setsPerDay, progressText, topLabels, barColors, total, totalLabel)
+        
+        let totalLabel = "Всего подходов: \(currentTotal)"
+        
+        return (daily, progressText, topLabels, barColors, currentTotal, totalLabel)
+    }
+    
+    // Вспомогательный метод для расчета начала предыдущего периода
+    func calculatePreviousStartDate(_ range: TimeRange, from date: Date, calendar: Calendar) -> Date {
+        switch range {
+        case .week:
+            return calendar.date(byAdding: .day, value: -13, to: date)!
+        case .month:
+            return calendar.date(byAdding: .month, value: -2, to: date)!
+        case .threeMonths:
+            return calendar.date(byAdding: .month, value: -6, to: date)!
+        case .sixMonths:
+            return calendar.date(byAdding: .month, value: -12, to: date)!
+        case .year:
+            return calendar.date(byAdding: .year, value: -2, to: date)!
+        }
     }
     // Для weight/reps графика: прирост веса и подходов
     func weightAndSetsDiffLabels(for sessions: [Workout]) -> ([String], [String]) {
