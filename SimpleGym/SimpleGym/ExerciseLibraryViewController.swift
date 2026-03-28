@@ -8,6 +8,7 @@
 import UIKit
 import SafariServices
 
+@MainActor
 class ExerciseLibraryViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchResultsUpdating {
     
     var tableView: UITableView!
@@ -82,21 +83,21 @@ class ExerciseLibraryViewController: UIViewController, UITableViewDataSource, UI
     
     func updateFilteredExercises() {
         var filtered = exercises
-        
+
         // Фильтр по категории
         if let category = selectedCategory {
             filtered = filtered.filter { $0.category == category }
         }
-        
+
         // Фильтр по поиску
         if let searchText = searchController.searchBar.text, !searchText.isEmpty {
             filtered = filtered.filter { exercise in
-                exercise.name.localizedCaseInsensitiveContains(searchText) ||
-                exercise.description.localizedCaseInsensitiveContains(searchText) ||
-                exercise.targetMuscles.contains { $0.localizedCaseInsensitiveContains(searchText) }
+                exercise.name.localizedStandardContains(searchText) ||
+                exercise.description.localizedStandardContains(searchText) ||
+                exercise.targetMuscles.contains { $0.localizedStandardContains(searchText) }
             }
         }
-        
+
         filteredExercises = filtered
         tableView.reloadData()
     }
@@ -126,8 +127,8 @@ class ExerciseLibraryViewController: UIViewController, UITableViewDataSource, UI
         var config = cell.defaultContentConfiguration()
         config.text = exercise.name
         config.secondaryText = "\(exercise.category.rawValue) • Сложность: \(String(repeating: "⭐", count: exercise.difficulty))"
-        config.textProperties.font = UIFont.boldSystemFont(ofSize: 16)
-        config.secondaryTextProperties.font = UIFont.systemFont(ofSize: 13)
+        config.textProperties.font = UIFont.preferredFont(forTextStyle: .headline)
+        config.secondaryTextProperties.font = UIFont.preferredFont(forTextStyle: .footnote)
         config.secondaryTextProperties.color = .systemGray
         
         cell.contentConfiguration = config
@@ -165,6 +166,7 @@ class ExerciseLibraryViewController: UIViewController, UITableViewDataSource, UI
 
 // MARK: - Экран деталей упражнения
 
+@MainActor
 class ExerciseDetailViewController: UIViewController {
     
     let exercise: ExerciseInfo
@@ -209,21 +211,21 @@ class ExerciseDetailViewController: UIViewController {
         
         let titleLabel = UILabel()
         titleLabel.text = exercise.name
-        titleLabel.font = UIFont.boldSystemFont(ofSize: 24)
+        titleLabel.font = UIFont.preferredFont(forTextStyle: .title2)
         titleLabel.textColor = .white
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(titleLabel)
         
         let categoryLabel = UILabel()
         categoryLabel.text = exercise.category.rawValue
-        categoryLabel.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+        categoryLabel.font = UIFont.preferredFont(forTextStyle: .subheadline)
         categoryLabel.textColor = UIColor.white.withAlphaComponent(0.8)
         categoryLabel.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(categoryLabel)
         
         let difficultyLabel = UILabel()
         difficultyLabel.text = String(repeating: "⭐", count: exercise.difficulty)
-        difficultyLabel.font = UIFont.systemFont(ofSize: 16)
+        difficultyLabel.font = UIFont.preferredFont(forTextStyle: .body)
         difficultyLabel.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(difficultyLabel)
         
@@ -247,7 +249,7 @@ class ExerciseDetailViewController: UIViewController {
         // Описание
         let descriptionLabel = UILabel()
         descriptionLabel.text = exercise.description
-        descriptionLabel.font = UIFont.systemFont(ofSize: 14)
+        descriptionLabel.font = UIFont.preferredFont(forTextStyle: .subheadline)
         descriptionLabel.numberOfLines = 0
         descriptionLabel.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(descriptionLabel)
@@ -261,7 +263,7 @@ class ExerciseDetailViewController: UIViewController {
         // Целевые мышцы
         let musclesTitle = UILabel()
         musclesTitle.text = "🎯 Целевые мышцы"
-        musclesTitle.font = UIFont.boldSystemFont(ofSize: 16)
+        musclesTitle.font = UIFont.preferredFont(forTextStyle: .headline)
         musclesTitle.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(musclesTitle)
         
@@ -279,7 +281,7 @@ class ExerciseDetailViewController: UIViewController {
         for muscle in exercise.targetMuscles {
             let badge = UILabel()
             badge.text = "  ✓ " + muscle + "  "
-            badge.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+            badge.font = UIFont.preferredFont(forTextStyle: .subheadline)
             badge.textColor = .systemGreen
             badge.backgroundColor = UIColor.systemGreen.withAlphaComponent(0.1)
             badge.layer.cornerRadius = 8
@@ -298,7 +300,7 @@ class ExerciseDetailViewController: UIViewController {
         // Советы
         let tipsTitle = UILabel()
         tipsTitle.text = "💡 Рекомендации"
-        tipsTitle.font = UIFont.boldSystemFont(ofSize: 16)
+        tipsTitle.font = UIFont.preferredFont(forTextStyle: .headline)
         tipsTitle.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(tipsTitle)
         
@@ -316,9 +318,10 @@ class ExerciseDetailViewController: UIViewController {
         for tip in exercise.tips {
             let tipLabel = UILabel()
             tipLabel.text = "• " + tip
-            tipLabel.font = UIFont.systemFont(ofSize: 13)
+            tipLabel.font = UIFont.preferredFont(forTextStyle: .footnote)
+            tipLabel.adjustsFontForContentSizeCategory = true
             tipLabel.numberOfLines = 0
-            tipLabel.textColor = .darkGray
+            tipLabel.textColor = .secondaryLabel
             tipsStack.addArrangedSubview(tipLabel)
         }
         
@@ -333,7 +336,7 @@ class ExerciseDetailViewController: UIViewController {
         videoButton.setTitle("🎥 Посмотреть видео", for: .normal)
         videoButton.backgroundColor = .systemPurple
         videoButton.setTitleColor(.white, for: .normal)
-        videoButton.titleLabel?.font = UIFont.boldSystemFont(ofSize: 16)
+        videoButton.titleLabel?.font = UIFont.preferredFont(forTextStyle: .headline)
         videoButton.layer.cornerRadius = 12
         videoButton.translatesAutoresizingMaskIntoConstraints = false
         videoButton.addTarget(self, action: #selector(openVideo), for: .touchUpInside)

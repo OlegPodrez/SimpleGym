@@ -9,6 +9,7 @@
 
 import Foundation
 
+@MainActor
 class ExerciseStorage {
     static let shared = ExerciseStorage()
 

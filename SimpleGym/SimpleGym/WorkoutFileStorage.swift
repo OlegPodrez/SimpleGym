@@ -14,6 +14,7 @@ struct WorkoutData: Codable {
     let entries: [ExerciseEntry]
 }
 
+@MainActor
 class WorkoutFileStorage {
     static let shared = WorkoutFileStorage()
 

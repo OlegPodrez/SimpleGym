@@ -12,6 +12,7 @@ import FSCalendar
 
 // TimeRange moved to TrainingCalculations.swift
 
+@MainActor
 class ViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIPickerViewDataSource, UIPickerViewDelegate {
 
     var setsPerDay: [String: Int] = [:]
@@ -144,21 +145,21 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "💪 Gym Tracker"
-        view.backgroundColor = UIColor { trait in
-            trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.2, green: 0.0, blue: 0.3, alpha: 1.0) // dark purple
-                : UIColor(red: 1.0, green: 0.9, blue: 0.9, alpha: 1.0) // warm pink
-        }
+        view.backgroundColor = UIColor(named: "CustomBackground") ?? UIColor.systemBackground
 
         loadWorkouts()
         loadSetsCountFromStorage()
 
         let alert = UIAlertController(title: "🎉 Ты крутыха!", message: "Как будешь жать 25кг, приложение можно удалять)))", preferredStyle: .alert)
-        DispatchQueue.main.async {
-            self.present(alert, animated: true) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    alert.dismiss(animated: true, completion: nil)
+        let shouldAnimate = !UIAccessibility.isReduceMotionEnabled
+        self.present(alert, animated: shouldAnimate) {
+            Task {
+                if #available(iOS 16.0, *) {
+                    try? await Task.sleep(for: .seconds(3))
+                } else {
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
                 }
+                alert.dismiss(animated: shouldAnimate, completion: nil)
             }
         }
       
@@ -240,50 +241,58 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
     
     func createStatCard(title: String, value: String, emoji: String) -> UIView {
         let card = UIView()
-        card.backgroundColor = .white
+        card.backgroundColor = UIColor.secondarySystemBackground
         card.translatesAutoresizingMaskIntoConstraints = false
-        card.layer.cornerRadius = 12
+        card.layer.cornerRadius = 10
         card.layer.shadowColor = UIColor.black.cgColor
         card.layer.shadowOpacity = 0.05
         card.layer.shadowOffset = CGSize(width: 0, height: 2)
         card.layer.shadowRadius = 4
-        
+        card.isAccessibilityElement = true
+        card.accessibilityLabel = title
+        card.accessibilityValue = value
+
         let emojiLabel = UILabel()
         emojiLabel.text = emoji
-        emojiLabel.font = UIFont.systemFont(ofSize: 24)
+        emojiLabel.font = UIFont.preferredFont(forTextStyle: .title2)
+        emojiLabel.adjustsFontForContentSizeCategory = true
+        emojiLabel.isAccessibilityElement = false
         emojiLabel.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(emojiLabel)
-        
+
         let titleLabel = UILabel()
         titleLabel.text = title
-        titleLabel.font = UIFont.systemFont(ofSize: 11, weight: .medium)
-        titleLabel.textColor = .systemGray
+        titleLabel.font = UIFont.preferredFont(forTextStyle: .caption2)
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.textColor = .secondaryLabel
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(titleLabel)
-        
+
         let valueLabel = UILabel()
         valueLabel.text = value
-        valueLabel.font = UIFont.boldSystemFont(ofSize: 18)
+        valueLabel.font = UIFont.preferredFont(forTextStyle: .headline)
+        valueLabel.adjustsFontForContentSizeCategory = true
         valueLabel.textColor = .systemPurple
         valueLabel.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(valueLabel)
-        
+
         NSLayoutConstraint.activate([
             emojiLabel.topAnchor.constraint(equalTo: card.topAnchor, constant: 8),
             emojiLabel.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-            
+
             titleLabel.topAnchor.constraint(equalTo: emojiLabel.bottomAnchor, constant: 4),
             titleLabel.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-            
-            valueLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
+
+            valueLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
             valueLabel.centerXAnchor.constraint(equalTo: card.centerXAnchor),
             valueLabel.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8)
         ])
-        
+
         return card
     }
 
     @objc func addWorkout() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         let alert = UIAlertController(title: "Новая тренировка", message: "Введите данные", preferredStyle: .alert)
         
         // Picker для выбора упражнения
@@ -320,29 +329,43 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
 
         alert.addAction(saveAction)
         alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
-        DispatchQueue.main.async {
-            self.present(alert, animated: true)
-        }
+        self.present(alert, animated: true)
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        if workouts.isEmpty {
+            let emptyLabel = UILabel()
+            emptyLabel.text = "Нет тренировок\nНажмите + чтобы добавить"
+            emptyLabel.font = UIFont.preferredFont(forTextStyle: .headline)
+            emptyLabel.adjustsFontForContentSizeCategory = true
+            emptyLabel.textColor = .tertiaryLabel
+            emptyLabel.textAlignment = .center
+            emptyLabel.numberOfLines = 0
+            tableView.backgroundView = emptyLabel
+        } else {
+            tableView.backgroundView = nil
+        }
         return workouts.count
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
         let workout = workouts[indexPath.row]
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
         cell.textLabel?.text = "\(workout.name) – \(workout.reps) reps, \(workout.weight) kg"
-        cell.detailTextLabel?.text = formatter.string(from: workout.date)
+        cell.textLabel?.font = UIFont.preferredFont(forTextStyle: .body)
+        cell.textLabel?.adjustsFontForContentSizeCategory = true
+        cell.detailTextLabel?.font = UIFont.preferredFont(forTextStyle: .caption1)
+        cell.detailTextLabel?.adjustsFontForContentSizeCategory = true
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        cell.detailTextLabel?.text = workout.date.formatted(date: .abbreviated, time: .shortened)
+        cell.accessibilityLabel = "\(workout.name), \(workout.reps) повторений, \(workout.weight) кг"
         return cell
     }
 
     func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle,
                    forRowAt indexPath: IndexPath) {
         if editingStyle == .delete {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             workouts.remove(at: indexPath.row)
             saveWorkouts()
             updateStats()
@@ -424,22 +447,22 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         ring.progressTintColor = .systemPurple
         ring.trackTintColor = .systemGray4
         ring.progress = progressThisMonth()
-        ring.layer.cornerRadius = 10
+        ring.layer.cornerRadius = 4
         ring.clipsToBounds = true
-        // Content hugging & compression resistance
         ring.setContentHuggingPriority(.defaultHigh, for: .vertical)
         ring.setContentCompressionResistancePriority(.required, for: .vertical)
+        ring.isAccessibilityElement = true
+        ring.accessibilityLabel = "Прогресс за месяц"
+        ring.accessibilityValue = "\(Int(progressThisMonth() * 100))%"
         view.addSubview(ring)
 
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textAlignment = .center
-        label.font = UIFont.systemFont(ofSize: 14)
-        label.textColor = UIColor { trait in
-            trait.userInterfaceStyle == .dark ? .lightGray : .darkGray
-        }
+        label.font = UIFont.preferredFont(forTextStyle: .subheadline)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
         label.text = "Прогресс за месяц"
-        // Content hugging & compression resistance
         label.setContentHuggingPriority(.defaultHigh, for: .vertical)
         label.setContentCompressionResistancePriority(.required, for: .vertical)
         view.addSubview(label)
@@ -485,13 +508,18 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
             let container = UIStackView(arrangedSubviews: [bar, dayLabel])
             container.axis = .vertical
             container.alignment = .center
-            container.spacing = 2
+            container.spacing = 4
 
             let formatter = DateFormatter()
             guard let shortWeekdays = formatter.shortWeekdaySymbols else { return }
             let weekdayIndex = calendar.component(.weekday, from: date) - 1
             dayLabel.text = shortWeekdays[weekdayIndex]
-            dayLabel.font = UIFont.systemFont(ofSize: 10)
+            dayLabel.font = UIFont.preferredFont(forTextStyle: .caption2)
+            dayLabel.adjustsFontForContentSizeCategory = true
+
+            container.isAccessibilityElement = true
+            container.accessibilityLabel = shortWeekdays[weekdayIndex]
+            container.accessibilityValue = reps > 0 ? "\(reps) повторений" : "Нет тренировки"
 
             barStack.addArrangedSubview(container)
         }
@@ -543,7 +571,8 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false
         label.text = "📈 Средний прогресс по упражнениям"
-        label.font = UIFont.boldSystemFont(ofSize: 16)
+        label.font = UIFont.preferredFont(forTextStyle: .headline)
+        label.adjustsFontForContentSizeCategory = true
         container.addSubview(label)
 
         // Legend: purple = weight, green = reps
@@ -552,6 +581,8 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         legendStack.spacing = 12
         legendStack.alignment = .center
         legendStack.translatesAutoresizingMaskIntoConstraints = false
+        legendStack.isAccessibilityElement = true
+        legendStack.accessibilityLabel = "Легенда: фиолетовый — вес, зелёный — повторения"
 
         let purpleDot = UIView()
         purpleDot.backgroundColor = .systemPurple
@@ -561,7 +592,8 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         purpleDot.heightAnchor.constraint(equalToConstant: 10).isActive = true
         let purpleLabel = UILabel()
         purpleLabel.text = "Вес"
-        purpleLabel.font = UIFont.systemFont(ofSize: 12)
+        purpleLabel.font = UIFont.preferredFont(forTextStyle: .caption1)
+        purpleLabel.adjustsFontForContentSizeCategory = true
 
         let greenDot = UIView()
         greenDot.backgroundColor = .systemGreen
@@ -571,7 +603,8 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         greenDot.heightAnchor.constraint(equalToConstant: 10).isActive = true
         let greenLabel = UILabel()
         greenLabel.text = "Повторы"
-        greenLabel.font = UIFont.systemFont(ofSize: 12)
+        greenLabel.font = UIFont.preferredFont(forTextStyle: .caption1)
+        greenLabel.adjustsFontForContentSizeCategory = true
 
         legendStack.addArrangedSubview(purpleDot)
         legendStack.addArrangedSubview(purpleLabel)
@@ -589,14 +622,18 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         // График прогресса
         let chartView = ProgressChartView()
         chartView.translatesAutoresizingMaskIntoConstraints = false
+        chartView.isAccessibilityElement = true
+        chartView.accessibilityLabel = "График прогресса"
+        chartView.accessibilityHint = "Показывает статистику подходов за выбранный период"
         container.addSubview(chartView)
         self.chartView = chartView // сохраним для обновления
 
-        // NEW: Progress label
+        // Progress label
         let progressLabel = UILabel()
         progressLabel.translatesAutoresizingMaskIntoConstraints = false
         progressLabel.textAlignment = .center
-        progressLabel.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+        progressLabel.font = UIFont.preferredFont(forTextStyle: .subheadline)
+        progressLabel.adjustsFontForContentSizeCategory = true
         container.addSubview(progressLabel)
         self.progressLabel = progressLabel
 
@@ -611,7 +648,7 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         // Constraints
         let bottomView = view.subviews.first(where: { $0 is UIStackView && ($0 as! UIStackView).axis == .horizontal })!
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: bottomView.bottomAnchor, constant: 30),
+            scrollView.topAnchor.constraint(equalTo: bottomView.bottomAnchor, constant: 32),
             scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
             scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -20),
@@ -908,3 +945,4 @@ class ViewController: UIViewController, UITableViewDataSource, UITableViewDelega
         return (weightLabels, setsLabels)
     }
 }
+

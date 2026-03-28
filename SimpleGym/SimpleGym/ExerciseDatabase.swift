@@ -28,6 +28,7 @@ enum ExerciseCategory: String, Codable {
     case cardio = "Кардио"
 }
 
+@MainActor
 class ExerciseDatabase {
     static let shared = ExerciseDatabase()
     

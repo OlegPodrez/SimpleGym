@@ -9,6 +9,7 @@ import UIKit
 import FSCalendar
 import UniformTypeIdentifiers
 
+@MainActor
 class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, FSCalendarDelegate, FSCalendarDataSource {
     lazy var adaptivePurple: UIColor = {
         return UIColor { trait in
@@ -49,27 +50,17 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
         formatter.locale = Locale(identifier: "ru_RU")
         if Calendar.current.isDateInToday(date) {
             dateLabel.text = "Сегодня: \(formatter.string(from: date))"
-            dateLabel.textColor = UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? .white    // для тёмной темы — белый
-                    : .black    // для светлой — чёрный
-            }
-            dateLabel.font = UIFont.boldSystemFont(ofSize: 18)
-            dateLabel.backgroundColor = UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? UIColor(red: 0.22, green: 0.18, blue: 0.40, alpha: 1.0)
-                    : UIColor(red: 0.98, green: 0.98, blue: 0.98, alpha: 1.0)
-            }
+            dateLabel.textColor = .label
+            dateLabel.font = UIFont.preferredFont(forTextStyle: .headline)
+            dateLabel.backgroundColor = .secondarySystemBackground
         } else {
             dateLabel.text = "Тренировка: \(formatter.string(from: date))"
             dateLabel.textColor = .systemRed
-            dateLabel.font = UIFont.systemFont(ofSize: 18, weight: .medium)
-            dateLabel.backgroundColor = UIColor { trait in
-                trait.userInterfaceStyle == .dark
-                    ? UIColor(red: 0.22, green: 0.18, blue: 0.40, alpha: 1.0)
-                    : UIColor(red: 1.0, green: 0.85, blue: 0.88, alpha: 1.0)
-            }
+            dateLabel.font = UIFont.preferredFont(forTextStyle: .headline)
+            dateLabel.backgroundColor = .secondarySystemBackground
         }
+        dateLabel.adjustsFontForContentSizeCategory = true
+        dateLabel.accessibilityLabel = dateLabel.text
     }
     
     override func viewDidLoad() {
@@ -80,32 +71,23 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
         }
         saveExercises(for: currentDate)
         title = "Workout"
-        view.backgroundColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.09, green: 0.0, blue: 0.16, alpha: 1.0) // глубокий фиолетовый (hex #18002A)
-                : .white
-        }
+        view.backgroundColor = UIColor(named: "CustomBackground") ?? .systemBackground
         
         updateDateLabel(for: currentDate)
-        dateLabel.font = UIFont.systemFont(ofSize: 18, weight: .medium)
         dateLabel.textAlignment = .center
-        dateLabel.backgroundColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.22, green: 0.18, blue: 0.40, alpha: 1.0)
-                : UIColor(red: 1.0, green: 0.85, blue: 0.88, alpha: 1.0)
-        }
         dateLabel.translatesAutoresizingMaskIntoConstraints = false
+        dateLabel.isUserInteractionEnabled = true
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(showDatePicker))
+        dateLabel.addGestureRecognizer(tapGesture)
+        dateLabel.accessibilityTraits = .button
+        dateLabel.accessibilityHint = "Нажмите чтобы изменить дату"
         view.addSubview(dateLabel)
         NSLayoutConstraint.activate([
             dateLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
             dateLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             dateLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            dateLabel.heightAnchor.constraint(equalToConstant: 30)
+            dateLabel.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
-        
-        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(showDatePicker))
-        dateLabel.isUserInteractionEnabled = true
-        dateLabel.addGestureRecognizer(tapGesture)
         
         tableView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tableView)
@@ -117,21 +99,12 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
         ])
         tableView.dataSource = self
         tableView.delegate = self
-        //        tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 100
         
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addExercise))
-        navigationItem.rightBarButtonItem?.tintColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.95, green: 0.87, blue: 0.74, alpha: 1.0) // бежевый для тёмной
-                : UIColor.purple // оригинальный фиолетовый для светлой
-        }
+        navigationItem.rightBarButtonItem?.tintColor = .systemPurple
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Популярные", style: .plain, target: self, action: #selector(showPopularExercises))
-        navigationItem.leftBarButtonItem?.tintColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.95, green: 0.87, blue: 0.74, alpha: 1.0) // бежевый для тёмной
-                : UIColor.purple // оригинальный фиолетовый для светлой
-        }
+        navigationItem.leftBarButtonItem?.tintColor = .systemPurple
     }
     
     @objc func showDatePicker() {
@@ -184,37 +157,41 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
     }
     
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        if exercises.isEmpty {
+            let emptyLabel = UILabel()
+            emptyLabel.text = "Нет упражнений\nНажмите + чтобы добавить"
+            emptyLabel.font = UIFont.preferredFont(forTextStyle: .headline)
+            emptyLabel.adjustsFontForContentSizeCategory = true
+            emptyLabel.textColor = .tertiaryLabel
+            emptyLabel.textAlignment = .center
+            emptyLabel.numberOfLines = 0
+            tableView.backgroundView = emptyLabel
+        } else {
+            tableView.backgroundView = nil
+        }
         return exercises.count
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
-        cell.backgroundColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? UIColor(red: 0.22, green: 0.18, blue: 0.40, alpha: 1.0) // фиолетовый для тёмной темы
-                : UIColor(red: 1.0, green: 0.96, blue: 0.96, alpha: 1.0) // светло-розовый
-        }
+        cell.backgroundColor = .secondarySystemBackground
         cell.textLabel?.numberOfLines = 0
         cell.detailTextLabel?.numberOfLines = 0
         let entry = exercises[indexPath.row]
         cell.textLabel?.text = entry.name
+        cell.textLabel?.font = UIFont.preferredFont(forTextStyle: .body)
+        cell.textLabel?.adjustsFontForContentSizeCategory = true
+        cell.textLabel?.textColor = .label
         let totalSets = entry.sets.enumerated().map { index, set in
-            return "Подход \(index + 1): \(set.weight)кг x \(set.reps)"
+            "Подход \(index + 1): \(set.weight)кг x \(set.reps)"
         }.joined(separator: "\n")
         cell.detailTextLabel?.text = totalSets
-        // Custom cell appearance
-        cell.textLabel?.textColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? .white
-                : UIColor.purple
-        }
-        cell.detailTextLabel?.textColor = UIColor { trait in
-            return trait.userInterfaceStyle == .dark
-                ? .white
-                : UIColor.purple
-        }
-        cell.textLabel?.font = UIFont.systemFont(ofSize: 18, weight: .medium)
-        cell.detailTextLabel?.font = UIFont.systemFont(ofSize: 18, weight: .medium)
+        cell.detailTextLabel?.font = UIFont.preferredFont(forTextStyle: .subheadline)
+        cell.detailTextLabel?.adjustsFontForContentSizeCategory = true
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        cell.accessibilityLabel = entry.name
+        cell.accessibilityValue = "\(entry.sets.count) подходов"
+        cell.accessibilityHint = "Нажмите чтобы редактировать"
         return cell
     }
     
@@ -269,6 +246,7 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
     }
     
     @objc func addExercise() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         let alert = UIAlertController(title: "Новое упражнение", message: "Выберите или введите", preferredStyle: .alert)
         alert.addTextField { textField in
             textField.placeholder = "Название"
@@ -276,7 +254,6 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
             textField.autocapitalizationType = .sentences
             textField.addTarget(self, action: #selector(self.textFieldDidChange(_:)), for: .editingChanged)
         }
-        
         alert.addAction(UIAlertAction(title: "Добавить", style: .default, handler: { _ in
             guard let name = alert.textFields?.first?.text, !name.isEmpty else { return }
             if !self.savedExerciseNames.contains(name) {
@@ -291,9 +268,8 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
     }
     
     @objc func textFieldDidChange(_ textField: UITextField) {
-        guard let input = textField.text?.lowercased(), !input.isEmpty else { return }
-        
-        if let match = savedExerciseNames.first(where: { $0.lowercased().hasPrefix(input) }) {
+        guard let input = textField.text, !input.isEmpty else { return }
+        if let match = savedExerciseNames.first(where: { $0.localizedStandardContains(input) }) {
             let currentText = textField.text ?? ""
             if match != currentText {
                 textField.text = match
@@ -306,6 +282,7 @@ class WorkoutDetailViewController: UIViewController, UITableViewDataSource, UITa
     }
     
     @objc func showPopularExercises() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let alert = UIAlertController(title: "Популярные упражнения", message: "Выберите одно", preferredStyle: .actionSheet)
         for name in self.popularExerciseNames {
             alert.addAction(UIAlertAction(title: name, style: .default, handler: { _ in

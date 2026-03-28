@@ -18,30 +18,27 @@ class HistoryCalendarViewController: UIViewController, FSCalendarDataSource, FSC
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "История"
-        view.backgroundColor = UIColor { traitCollection in
-            traitCollection.userInterfaceStyle == .dark
-                ? UIColor(red: 0.3, green: 0.2, blue: 0.4, alpha: 1.0) // фиолетовый для тёмной темы
-                : UIColor(red: 1.0, green: 0.94, blue: 0.94, alpha: 1.0) // светло-розовый для светлой
-        }
+        view.backgroundColor = UIColor(named: "CustomBackground") ?? .systemBackground
 
         calendar.dataSource = self
         calendar.delegate = self
 
-        // Calendar appearance customization
-        calendar.appearance.eventDefaultColor = UIColor.purple
-        calendar.appearance.todayColor = UIColor(red: 1.0, green: 0.85, blue: 0.95, alpha: 1.0)
-        calendar.appearance.selectionColor = UIColor.purple
-        calendar.appearance.titleTodayColor = .black
-        calendar.appearance.titleDefaultColor = .black
-        calendar.appearance.titleWeekendColor = UIColor(red: 0.7, green: 0.6, blue: 0.6, alpha: 1.0)
+        // Calendar appearance — semantic colors
+        calendar.appearance.eventDefaultColor = .systemPurple
+        calendar.appearance.todayColor = .systemPurple.withAlphaComponent(0.2)
+        calendar.appearance.selectionColor = .systemPurple
+        calendar.appearance.titleTodayColor = .label
+        calendar.appearance.titleDefaultColor = .label
+        calendar.appearance.titleWeekendColor = .secondaryLabel
         calendar.appearance.borderRadius = 0.9
         calendar.appearance.caseOptions = [.weekdayUsesSingleUpperCase, .headerUsesUpperCase]
         calendar.appearance.headerDateFormat = "MMMM yyyy"
-        calendar.appearance.weekdayTextColor = UIColor.purple
-        calendar.appearance.headerTitleColor = UIColor.purple
-        calendar.appearance.titleFont = UIFont.systemFont(ofSize: 18, weight: .medium)
-        calendar.appearance.weekdayFont = UIFont.systemFont(ofSize: 18, weight: .medium)
-        calendar.appearance.headerTitleFont = UIFont.systemFont(ofSize: 18, weight: .medium)
+        calendar.appearance.weekdayTextColor = .systemPurple
+        calendar.appearance.headerTitleColor = .systemPurple
+        // Dynamic Type для calendar
+        calendar.appearance.titleFont = UIFont.preferredFont(forTextStyle: .body)
+        calendar.appearance.weekdayFont = UIFont.preferredFont(forTextStyle: .subheadline)
+        calendar.appearance.headerTitleFont = UIFont.preferredFont(forTextStyle: .headline)
         calendar.firstWeekday = 2
 
         calendar.translatesAutoresizingMaskIntoConstraints = false
@@ -81,12 +78,21 @@ class HistoryCalendarViewController: UIViewController, FSCalendarDataSource, FSC
     func loadExercises(for date: Date) {
         let key = formattedDateKey(for: date)
         exercises = ExerciseStorage.shared.loadExercises(forKey: key)
-        DispatchQueue.main.async {
-            self.tableView.reloadData()
-        }
+        self.tableView.reloadData()
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        if exercises.isEmpty {
+            let emptyLabel = UILabel()
+            emptyLabel.text = "Нет записей на этот день"
+            emptyLabel.font = UIFont.preferredFont(forTextStyle: .headline)
+            emptyLabel.adjustsFontForContentSizeCategory = true
+            emptyLabel.textColor = .tertiaryLabel
+            emptyLabel.textAlignment = .center
+            tableView.backgroundView = emptyLabel
+        } else {
+            tableView.backgroundView = nil
+        }
         return exercises.count
     }
 
@@ -94,19 +100,18 @@ class HistoryCalendarViewController: UIViewController, FSCalendarDataSource, FSC
         let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
         let exercise = exercises[indexPath.row]
         cell.textLabel?.text = exercise.name
+        cell.textLabel?.font = UIFont.preferredFont(forTextStyle: .body)
+        cell.textLabel?.adjustsFontForContentSizeCategory = true
+        cell.textLabel?.textColor = .label
         let totalSets = exercise.sets.map { "\($0.weight)кг x \($0.reps)" }.joined(separator: ", ")
         cell.detailTextLabel?.text = totalSets
-        cell.backgroundColor = UIColor { traitCollection in
-            traitCollection.userInterfaceStyle == .dark
-                ? UIColor(red: 0.35, green: 0.25, blue: 0.5, alpha: 1.0)
-                : UIColor(red: 1.0, green: 0.96, blue: 0.96, alpha: 1.0)
-        }
-        cell.textLabel?.textColor = UIColor { traitCollection in
-            traitCollection.userInterfaceStyle == .dark ? UIColor.white : UIColor.purple
-        }
-        cell.detailTextLabel?.textColor = UIColor { traitCollection in
-            traitCollection.userInterfaceStyle == .dark ? UIColor.white : UIColor.purple
-        }
+        cell.detailTextLabel?.font = UIFont.preferredFont(forTextStyle: .caption1)
+        cell.detailTextLabel?.adjustsFontForContentSizeCategory = true
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        cell.backgroundColor = .secondarySystemBackground
+        cell.accessibilityLabel = exercise.name
+        cell.accessibilityValue = "\(exercise.sets.count) подходов"
+        cell.accessibilityHint = "Нажмите чтобы посмотреть детали"
         return cell
     }
 

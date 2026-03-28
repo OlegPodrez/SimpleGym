@@ -7,6 +7,7 @@
 
 import UIKit
 
+@MainActor
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     var window: UIWindow?
@@ -18,16 +19,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: windowScene)
 
         let workoutsVC = UINavigationController(rootViewController: ViewController())
-        workoutsVC.tabBarItem = UITabBarItem(title: "Workouts", image: UIImage(systemName: "list.bullet"), tag: 0)
+        workoutsVC.tabBarItem = UITabBarItem(title: "Тренировки", image: UIImage(systemName: "list.bullet"), tag: 0)
+        workoutsVC.tabBarItem.accessibilityLabel = "Тренировки"
 
         let doneVC = UINavigationController(rootViewController: WorkoutDetailViewController())
-        doneVC.tabBarItem = UITabBarItem(title: "Done", image: UIImage(systemName: "checkmark.circle"), tag: 1)
+        doneVC.tabBarItem = UITabBarItem(title: "Сегодня", image: UIImage(systemName: "checkmark.circle"), tag: 1)
+        doneVC.tabBarItem.accessibilityLabel = "Тренировка на сегодня"
 
         let historyVC = UINavigationController(rootViewController: HistoryCalendarViewController())
-        historyVC.tabBarItem = UITabBarItem(title: "History", image: UIImage(systemName: "calendar"), tag: 2)
+        historyVC.tabBarItem = UITabBarItem(title: "История", image: UIImage(systemName: "calendar"), tag: 2)
+        historyVC.tabBarItem.accessibilityLabel = "История тренировок"
 
         let tabBar = UITabBarController()
-        tabBar.viewControllers = [doneVC,workoutsVC,historyVC]
+        tabBar.viewControllers = [doneVC, workoutsVC, historyVC]
+        tabBar.selectedIndex = 0
 
         window.rootViewController = tabBar
         window.makeKeyAndVisible()
@@ -65,4 +70,3 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 
 }
-
